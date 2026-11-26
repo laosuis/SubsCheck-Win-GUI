@@ -1,0 +1,82 @@
+name: SubsCheck
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: subs-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Require configuration secret
+        shell: pwsh
+        env:
+          SUBSCHECK_CONFIG: ${{ secrets.SUBSCHECK_CONFIG }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:SUBSCHECK_CONFIG)) {
+            throw 'Set the SUBSCHECK_CONFIG repository secret to the complete subs-check config.yaml contents.'
+          }
+
+      - name: Download latest subs-check core
+        shell: pwsh
+        run: |
+          $release = Invoke-RestMethod -Uri 'https://api.github.com/repos/beck-8/subs-check/releases/latest'
+          $asset = $release.assets | Where-Object { $_.name -eq 'subs-check_Windows_x86_64.zip' } | Select-Object -First 1
+          if (-not $asset) { throw "No Windows x86_64 asset found in release $($release.tag_name)." }
+          Invoke-WebRequest -Uri $asset.browser_download_url -OutFile "$env:RUNNER_TEMP\subs-check.zip"
+          Expand-Archive -Path "$env:RUNNER_TEMP\subs-check.zip" -DestinationPath "$env:RUNNER_TEMP\subs-check" -Force
+          $exe = Get-ChildItem "$env:RUNNER_TEMP\subs-check" -Filter 'subs-check.exe' -Recurse | Select-Object -First 1
+          if (-not $exe) { throw 'subs-check.exe was not found in the downloaded release.' }
+          "SUBSCHECK_EXE=$($exe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Run one check
+        shell: pwsh
+        env:
+          SUBSCHECK_CONFIG: ${{ secrets.SUBSCHECK_CONFIG }}
+        run: |
+          $configDir = Join-Path $env:RUNNER_TEMP 'subs-check-config'
+          New-Item -ItemType Directory -Path $configDir -Force | Out-Null
+          $configPath = Join-Path $configDir 'config.yaml'
+          [System.IO.File]::WriteAllText($configPath, $env:SUBSCHECK_CONFIG, [System.Text.UTF8Encoding]::new($false))
+          try {
+            & $env:SUBSCHECK_EXE -f $configPath
+            if ($LASTEXITCODE -ne 0) { throw "subs-check exited with code $LASTEXITCODE." }
+          }
+          finally {
+            Remove-Item -Path $configPath -Force -ErrorAction SilentlyContinue
+          }
+
+      - name: Publish results to repository
+        shell: pwsh
+        run: |
+          if ((Test-Path "$env:RUNNER_TEMP\subs-check-config\output") -and -not (Test-Path 'output')) {
+            Copy-Item "$env:RUNNER_TEMP\subs-check-config\output" 'output' -Recurse -Force
+          }
+          if ((Test-Path "$env:RUNNER_TEMP\subs-check\output") -and -not (Test-Path 'output')) {
+            Copy-Item "$env:RUNNER_TEMP\subs-check\output" 'output' -Recurse -Force
+          }
+          if (-not (Test-Path 'output')) {
+            Write-Host 'No output directory was produced.'
+            exit 0
+          }
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f output
+          if (-not (git diff --cached --quiet)) {
+            git commit -m "chore: update subs-check results"
+            git push
+          } else {
+            Write-Host 'No result changes to publish.'
+          }
