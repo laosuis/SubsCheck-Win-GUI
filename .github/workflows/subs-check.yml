@@ -2,7 +2,7 @@ name: SubsCheck
 
 on:
   schedule:
-    - cron: '0 */2 * * *'
+    - cron: '0 */4 * * *'
   workflow_dispatch:
 
 permissions:
@@ -15,7 +15,7 @@ concurrency:
 jobs:
   check:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 180
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -78,7 +78,7 @@ jobs:
           $process = Start-Process -FilePath $env:SUBSCHECK_EXE -ArgumentList @('-f', $configPath) -WorkingDirectory $configDir -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath -PassThru
           try {
             $resultPaths = @(Join-Path $outputDir 'all.yaml')
-            $deadline = (Get-Date).AddMinutes(14)
+            $deadline = (Get-Date).AddMinutes(170)
             while ((Get-Date) -lt $deadline) {
               if ($process.HasExited) {
                 if ($process.ExitCode -ne 0) { throw "subs-check exited with code $($process.ExitCode)." }
