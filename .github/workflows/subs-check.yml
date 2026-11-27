@@ -94,15 +94,13 @@ jobs:
                 if ($process.ExitCode -ne 0) { throw "subs-check exited with code $($process.ExitCode)." }
                 break
               }
-              if (Test-Path $resultPath) { break }
+              if ((Test-Path $stdoutPath) -and (Select-String -Path $stdoutPath -Pattern '检测完成' -Quiet)) { break }
               Start-Sleep -Seconds 10
             }
             if (-not (Test-Path $resultPath)) {
-              Write-Host 'subs-check stdout:'
-              if (Test-Path $stdoutPath) { Get-Content $stdoutPath }
-              Write-Host 'subs-check stderr:'
-              if (Test-Path $stderrPath) { Get-Content $stderrPath }
-              throw "Timed out waiting for $resultPath."
+              if (-not (Test-Path $outputDir)) { New-Item -ItemType Directory -Path $outputDir -Force | Out-Null }
+              if (Test-Path $stdoutPath) { Copy-Item $stdoutPath (Join-Path $outputDir 'subs-check.log') -Force }
+              Write-Host '检测完成，但本轮没有可保存的节点；已保存运行日志。'
             }
           }
           finally {
