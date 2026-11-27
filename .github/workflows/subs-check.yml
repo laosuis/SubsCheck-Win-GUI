@@ -15,7 +15,7 @@ concurrency:
 jobs:
   check:
     runs-on: windows-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -88,7 +88,7 @@ jobs:
           $process = Start-Process -FilePath $env:SUBSCHECK_EXE -ArgumentList @('-f', $configPath) -WorkingDirectory $configDir -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath -PassThru
           try {
             $resultPath = Join-Path $outputDir 'all.yaml'
-            $deadline = (Get-Date).AddMinutes(4)
+            $deadline = (Get-Date).AddMinutes(14)
             while ((Get-Date) -lt $deadline) {
               if ($process.HasExited) {
                 if ($process.ExitCode -ne 0) { throw "subs-check exited with code $($process.ExitCode)." }
