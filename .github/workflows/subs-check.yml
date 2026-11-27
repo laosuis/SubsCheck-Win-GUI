@@ -117,17 +117,19 @@ jobs:
       - name: Publish results to repository
         shell: pwsh
         run: |
-          if ((Test-Path "$env:RUNNER_TEMP\subs-check-config\output") -and -not (Test-Path 'output')) { Copy-Item "$env:RUNNER_TEMP\subs-check-config\output" 'output' -Recurse -Force }
-          if ((Test-Path "$env:RUNNER_TEMP\subs-check\output") -and -not (Test-Path 'output')) {
-            Copy-Item "$env:RUNNER_TEMP\subs-check\output" 'output' -Recurse -Force
+          $sourceOutput = Join-Path $env:RUNNER_TEMP 'subs-check-config\output'
+          if (-not (Test-Path $sourceOutput)) {
+            $sourceOutput = Join-Path $env:RUNNER_TEMP 'subs-check\output'
           }
-          if (-not (Test-Path 'output')) {
+          if (-not (Test-Path $sourceOutput)) {
             Write-Host 'No output directory was produced.'
             exit 0
           }
+          if (Test-Path 'output') { Remove-Item 'output' -Recurse -Force }
+          Copy-Item $sourceOutput 'output' -Recurse -Force
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -f output
+          git add -A -- output
           if (-not (git diff --cached --quiet)) {
             git commit -m "chore: update subs-check results"
             git push
