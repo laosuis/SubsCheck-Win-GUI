@@ -61,7 +61,7 @@ jobs:
           if ($config -match '(?m)^\s*sub-store-port\s*:') {
             $config = [regex]::Replace($config, '(?m)^(\s*sub-store-port\s*:\s*).+$', '${1}""')
           } else {
-            $config += "`nsub-store-port: \"\"`n"
+            $config += "`nsub-store-port: ''`n"
           }
           if ($config -match '(?m)^\s*enable-web-ui\s*:') {
             $config = [regex]::Replace($config, '(?m)^(\s*enable-web-ui\s*:\s*).+$', '${1}false')
