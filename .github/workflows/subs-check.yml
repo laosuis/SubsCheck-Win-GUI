@@ -15,7 +15,7 @@ concurrency:
 jobs:
   check:
     runs-on: windows-latest
-    timeout-minutes: 55
+    timeout-minutes: 5
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -69,11 +69,35 @@ jobs:
             $config += "`nenable-web-ui: false`n"
           }
           [System.IO.File]::WriteAllText($configPath, $config, [System.Text.UTF8Encoding]::new($false))
+          $stdoutPath = Join-Path $configDir 'subs-check.stdout.log'
+          $stderrPath = Join-Path $configDir 'subs-check.stderr.log'
+          $process = Start-Process -FilePath $env:SUBSCHECK_EXE -ArgumentList @('-f', $configPath) -WorkingDirectory $configDir -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath -PassThru
           try {
-            & $env:SUBSCHECK_EXE -f $configPath
-            if ($LASTEXITCODE -ne 0) { throw "subs-check exited with code $LASTEXITCODE." }
+            $resultPath = Join-Path $configDir 'output\all.yaml'
+            $stableSince = $null
+            $lastLength = -1
+            $deadline = (Get-Date).AddMinutes(50)
+            while ((Get-Date) -lt $deadline) {
+              if ($process.HasExited) {
+                if ($process.ExitCode -ne 0) { throw "subs-check exited with code $($process.ExitCode)." }
+                break
+              }
+              if (Test-Path $resultPath) {
+                $length = (Get-Item $resultPath).Length
+                if ($length -eq $lastLength) {
+                  if (-not $stableSince) { $stableSince = Get-Date }
+                  if (((Get-Date) - $stableSince).TotalSeconds -ge 30) { break }
+                } else {
+                  $stableSince = $null
+                  $lastLength = $length
+                }
+              }
+              Start-Sleep -Seconds 10
+            }
+            if (-not (Test-Path $resultPath)) { throw 'Timed out waiting for output/all.yaml.' }
           }
           finally {
+            if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force }
             Remove-Item -Path $configPath -Force -ErrorAction SilentlyContinue
           }
 
