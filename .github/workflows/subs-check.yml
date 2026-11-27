@@ -51,38 +51,18 @@ jobs:
           $configPath = Join-Path $configDir 'config.yaml'
           $config = $env:SUBSCHECK_CONFIG
           $config = [regex]::Replace($config, '(?m)^\s*cron-expression\s*:.*\r?\n?', '')
-          if ($config -match '(?m)^\s*check-interval\s*:') {
-            $config = [regex]::Replace($config, '(?m)^(\s*check-interval\s*:\s*).+$', '${1}0')
-          } else {
-            $config = "check-interval: 0`n$config"
-          }
           foreach ($setting in @{
-            'concurrent' = '50'
-            'speed-concurrent' = '20'
-            'media-concurrent' = '20'
-            'timeout' = '5000'
+            'concurrent' = '32'
+            'check-interval' = '120'
+            'timeout' = '4000'
             'download-timeout' = '10'
-            'enable-speedtest' = 'true'
           }.GetEnumerator()) {
-            $pattern = "(?m)^\s*$([regex]::Escape($setting.Key))\s*:.*\r?\n?"
-            if ($config -match $pattern) { $config = [regex]::Replace($config, $pattern, "$($setting.Key): $($setting.Value)`n") }
-            else { $config += "`n$($setting.Key): $($setting.Value)`n" }
+            $pattern = "(?m)^\s*$([regex]::Escape($setting.Key))\s*:"
+            if ($config -notmatch $pattern) { $config += "`n$($setting.Key): $($setting.Value)`n" }
           }
-          if ($config -match '(?m)^\s*sub-store-port\s*:') {
-            $config = [regex]::Replace($config, '(?m)^(\s*sub-store-port\s*:\s*).+$', '${1}""')
-          } else {
-            $config += "`nsub-store-port: ''`n"
-          }
-          if ($config -match '(?m)^\s*enable-web-ui\s*:') {
-            $config = [regex]::Replace($config, '(?m)^(\s*enable-web-ui\s*:\s*).+$', '${1}false')
-          } else {
-            $config += "`nenable-web-ui: false`n"
-          }
+          [System.IO.File]::WriteAllText($configPath, $config, [System.Text.UTF8Encoding]::new($false))
           $outputDir = Join-Path $configDir 'output'
           New-Item -ItemType Directory -Path $outputDir -Force | Out-Null
-          $config = [regex]::Replace($config, '(?m)^\s*output-dir\s*:.*\r?\n?', '')
-          $config += "`noutput-dir: '$($outputDir -replace '\\','/')'`n"
-          [System.IO.File]::WriteAllText($configPath, $config, [System.Text.UTF8Encoding]::new($false))
           $stdoutPath = Join-Path $configDir 'subs-check.stdout.log'
           $stderrPath = Join-Path $configDir 'subs-check.stderr.log'
           $process = Start-Process -FilePath $env:SUBSCHECK_EXE -ArgumentList @('-f', $configPath) -WorkingDirectory $configDir -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath -PassThru
