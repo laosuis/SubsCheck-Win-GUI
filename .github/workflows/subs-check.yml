@@ -105,6 +105,12 @@ jobs:
           }
           finally {
             if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force }
+            if (-not (Test-Path $outputDir)) { New-Item -ItemType Directory -Path $outputDir -Force | Out-Null }
+            if (Test-Path $stdoutPath) { Copy-Item $stdoutPath (Join-Path $outputDir 'subs-check.log') -Force }
+            Write-Host 'subs-check stdout:'
+            if (Test-Path $stdoutPath) { Get-Content $stdoutPath }
+            Write-Host 'subs-check stderr:'
+            if (Test-Path $stderrPath) { Get-Content $stderrPath }
             Remove-Item -Path $configPath -Force -ErrorAction SilentlyContinue
           }
 
