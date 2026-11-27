@@ -61,13 +61,23 @@ jobs:
             if ($config -notmatch $pattern) { $config += "`n$($setting.Key): $($setting.Value)`n" }
           }
           [System.IO.File]::WriteAllText($configPath, $config, [System.Text.UTF8Encoding]::new($false))
-          $outputDir = Join-Path $configDir 'output'
+          $coreDir = Split-Path -Parent $env:SUBSCHECK_EXE
+          $outputMatch = [regex]::Match($config, '(?m)^\s*output-dir\s*:\s*(?<value>[^#\r\n]*)')
+          $configuredOutput = if ($outputMatch.Success) { $outputMatch.Groups['value'].Value.Trim().Trim('"').Trim("'") } else { '' }
+          if ([string]::IsNullOrWhiteSpace($configuredOutput)) {
+            $outputDir = Join-Path $coreDir 'output'
+          } elseif ([System.IO.Path]::IsPathRooted($configuredOutput)) {
+            $outputDir = $configuredOutput
+          } else {
+            $outputDir = Join-Path $coreDir $configuredOutput
+          }
+          "SUBSCHECK_OUTPUT_DIR=$outputDir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           New-Item -ItemType Directory -Path $outputDir -Force | Out-Null
           $stdoutPath = Join-Path $configDir 'subs-check.stdout.log'
           $stderrPath = Join-Path $configDir 'subs-check.stderr.log'
           $process = Start-Process -FilePath $env:SUBSCHECK_EXE -ArgumentList @('-f', $configPath) -WorkingDirectory $configDir -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath -PassThru
           try {
-            $resultPath = Join-Path $outputDir 'all.yaml'
+            $resultPaths = @(Join-Path $outputDir 'all.yaml')
             $deadline = (Get-Date).AddMinutes(14)
             while ((Get-Date) -lt $deadline) {
               if ($process.HasExited) {
@@ -77,7 +87,7 @@ jobs:
               if ((Test-Path $stdoutPath) -and (Select-String -Path $stdoutPath -Pattern '检测完成' -Quiet)) { break }
               Start-Sleep -Seconds 10
             }
-            if (-not (Test-Path $resultPath)) {
+            if (-not ($resultPaths | Where-Object { Test-Path $_ })) {
               if (-not (Test-Path $outputDir)) { New-Item -ItemType Directory -Path $outputDir -Force | Out-Null }
               if (Test-Path $stdoutPath) { Copy-Item $stdoutPath (Join-Path $outputDir 'subs-check.log') -Force }
               Write-Host '检测完成，但本轮没有可保存的节点；已保存运行日志。'
@@ -97,10 +107,8 @@ jobs:
       - name: Publish results to repository
         shell: pwsh
         run: |
-          $sourceOutput = Join-Path $env:RUNNER_TEMP 'subs-check-config\output'
-          if (-not (Test-Path $sourceOutput)) {
-            $sourceOutput = Join-Path $env:RUNNER_TEMP 'subs-check\output'
-          }
+          $coreDir = Split-Path -Parent $env:SUBSCHECK_EXE
+          $sourceOutput = $env:SUBSCHECK_OUTPUT_DIR
           if (-not (Test-Path $sourceOutput)) {
             Write-Host 'No output directory was produced.'
             exit 0
