@@ -74,24 +74,13 @@ jobs:
           $process = Start-Process -FilePath $env:SUBSCHECK_EXE -ArgumentList @('-f', $configPath) -WorkingDirectory $configDir -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath -PassThru
           try {
             $resultPath = Join-Path $configDir 'output\all.yaml'
-            $stableSince = $null
-            $lastLength = -1
-            $deadline = (Get-Date).AddMinutes(50)
+            $deadline = (Get-Date).AddMinutes(3)
             while ((Get-Date) -lt $deadline) {
               if ($process.HasExited) {
                 if ($process.ExitCode -ne 0) { throw "subs-check exited with code $($process.ExitCode)." }
                 break
               }
-              if (Test-Path $resultPath) {
-                $length = (Get-Item $resultPath).Length
-                if ($length -eq $lastLength) {
-                  if (-not $stableSince) { $stableSince = Get-Date }
-                  if (((Get-Date) - $stableSince).TotalSeconds -ge 30) { break }
-                } else {
-                  $stableSince = $null
-                  $lastLength = $length
-                }
-              }
+              if ((Test-Path $stdoutPath) -and (Select-String -Path $stdoutPath -Pattern '保存本地成功|保存.*成功' -Quiet)) { break }
               Start-Sleep -Seconds 10
             }
             if (-not (Test-Path $resultPath)) { throw 'Timed out waiting for output/all.yaml.' }
