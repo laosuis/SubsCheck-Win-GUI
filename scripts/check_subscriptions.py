@@ -69,7 +69,7 @@ def main():
                     if process.poll() is not None:
                         completed = process.returncode == 0
                         break
-                    if stdout.exists() and '检测完成' in stdout.read_text(encoding='utf-8', errors='replace'):
+                    if stdout.exists() and '下次检查时间' in stdout.read_text(encoding='utf-8', errors='replace'):
                         completed = True
                         break
                     time.sleep(5)
@@ -81,8 +81,15 @@ def main():
             print(f'{name} could not start: {type(exc).__name__}', flush=True)
         finally:
             if process and process.poll() is None:
-                process.kill()
+                if os.name == 'nt':
+                    subprocess.run(['taskkill', '/PID', str(process.pid), '/T', '/F'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+                if process.poll() is None:
+                    process.kill()
                 process.wait()
+            if (output / 'all.yaml').is_file() and not (output / 'mihomo.yaml').is_file():
+                if name not in failures:
+                    failures.append(name)
+                print(f'{name}: all.yaml exists but mihomo.yaml was not generated', flush=True)
             config_path.unlink(missing_ok=True)
             print_log(stdout, name, 'stdout', secrets)
             print_log(stderr, name, 'stderr', secrets)
