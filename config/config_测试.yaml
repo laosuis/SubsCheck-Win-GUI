@@ -1,0 +1,32 @@
+concurrent: 32
+check-interval: 120
+timeout: 4000
+min-speed: 12
+download-timeout: 10
+speed-test-url: https://github.com/AaronFeng753/Waifu2x-Extension-GUI/releases/download/v2.21.12/Waifu2x-Extension-GUI-v2.21.12-Portable.7z
+save-method: local
+github-gist-id: ''
+github-token: ''
+github-api-mirror: ''
+worker-url: https://example.worker.dev
+worker-token: 1234567890
+webdav-username: admin
+webdav-password: admin
+webdav-url: https://example.com/dav/
+enable-web-ui: true
+old-api-key: admin
+api-key: 0cf2eca9401693ecbea913f4b158e2b3
+sub-store-port: :8299
+githubproxy: 自动选择
+github-proxy: https://gh.19121912.xyz/
+sub-urls:
+  - "https://raw.githubusercontent.com/hello-world-1989/cn-news/refs/heads/main/clash-free.yaml"
+
+rename-node: true
+media-check: false
+keep-success-proxies: false
+print-progress: false
+sub-urls-retry: 3
+subscheck-version: v1.6.5
+gui-auto: false
+success-limit: 0
