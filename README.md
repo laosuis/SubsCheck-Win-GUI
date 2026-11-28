@@ -81,7 +81,7 @@ Workflow 每次运行会把 `output-dir` 中除 `node.exe` 外的所有文件递
 - Repository secret `SUPABASE_SECRET_KEY`：Supabase 项目的 Secret key（`sb_secret_...`）。旧项目也可使用 `service_role` key。该密钥权限较高，只能保存为 GitHub Secret，不要放入仓库文件或日志。
 - Repository variable `SUPABASE_STORAGE_BUCKET`：上一步创建的 Storage bucket 名称。
 
-若本轮没有可上传文件，上传步骤会跳过；若存在可上传文件但缺少上述配置或上传失败，workflow 会报错，且不会执行结果文件清理。
+若本轮没有可上传文件，上传步骤会跳过；若存在可上传文件但缺少上述配置或上传失败，workflow 会报错，但仍会执行 GitHub 结果文件清理。
 
 ## ⭐ Star 星星走起
 [![Stargazers over time](https://starchart.cc/cmliu/SubsCheck-Win-GUI.svg?variant=adaptive)](https://starchart.cc/cmliu/SubsCheck-Win-GUI)

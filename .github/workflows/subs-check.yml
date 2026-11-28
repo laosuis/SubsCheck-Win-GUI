@@ -147,6 +147,7 @@ jobs:
           }
 
       - name: Remove generated results from repository
+        if: always()
         shell: pwsh
         run: |
           if (Test-Path 'output') {
