@@ -1,7 +1,7 @@
-concurrent: 32
+concurrent: 50
 check-interval: 120
 timeout: 4000
-min-speed: 1024
+min-speed: 10240
 download-timeout: 10
 speed-test-url: https://github.com/AaronFeng753/Waifu2x-Extension-GUI/releases/download/v2.21.12/Waifu2x-Extension-GUI-v2.21.12-Portable.7z
 save-method: local
