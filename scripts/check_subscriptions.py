@@ -1,6 +1,7 @@
 """Run the core once per subscription, keeping each run's output separate."""
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import time
@@ -8,11 +9,29 @@ import time
 import yaml
 
 
+def print_log(path, name, stream, secrets):
+    if not path.exists():
+        return
+    content = path.read_text(encoding='utf-8', errors='replace')
+    for secret in secrets:
+        if secret:
+            content = content.replace(secret, '[REDACTED]')
+    content = re.sub(r'https?://[^\s\"\'<>]+', '[URL REDACTED]', content, flags=re.IGNORECASE)
+    print(f'--- {name} {stream} ---', flush=True)
+    for line in content.splitlines():
+        # Prefix every line so core output cannot be interpreted as a workflow command.
+        print(f'[{name}] {line}', flush=True)
+
+
 def main():
     config = yaml.safe_load(os.environ['SUBSCHECK_CONFIG'])
     if not isinstance(config, dict) or not isinstance(config.get('sub-urls'), list) or not config['sub-urls']:
         raise ValueError('sub-urls must be a non-empty YAML list')
     urls = config['sub-urls']
+    secrets = list(urls)
+    for key, value in config.items():
+        if re.search(r'token|password|secret|api-key', str(key), re.IGNORECASE) and isinstance(value, str) and value:
+            secrets.append(value)
     if any(not isinstance(url, str) or not url.strip() for url in urls):
         raise ValueError('Each sub-urls entry must be a non-empty string')
     config.pop('cron-expression', None)
@@ -65,7 +84,8 @@ def main():
                 process.kill()
                 process.wait()
             config_path.unlink(missing_ok=True)
-            # Logs can contain subscription URLs, so do not publish them.
+            print_log(stdout, name, 'stdout', secrets)
+            print_log(stderr, name, 'stderr', secrets)
             (output / 'status.txt').write_text('failed\n' if name in failures else 'completed\n', encoding='utf-8')
     if failures:
         print('Failed subscriptions: ' + ', '.join(failures), flush=True)
