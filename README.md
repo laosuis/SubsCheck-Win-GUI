@@ -75,7 +75,7 @@ YamlDotNet.xml               # yaml读写组件
 
 首次设置所需的完整配置步骤见 [配置指引](配置指引.md)。
 
-Workflow 按 `sub-urls` 的顺序逐个检测订阅，每个订阅内部仍使用配置的 `concurrent` 并发检测节点。结果分别上传到 Supabase Storage 的 `sub-001/`、`sub-002/` 等目录，同名对象会被覆盖；每个目录的 `status.txt` 标记本次检测是否完成。各订阅生成的 `mihomo.yaml` 也会按订阅顺序复制到根目录，连续命名为 `mihomo_1.yaml`、`mihomo_2.yaml` 等；未生成文件的订阅会跳过。调整订阅顺序会改变目录对应关系，删除订阅或生成文件减少时不会自动删除 Storage 中的旧对象。运行结果不会提交或 push 到 GitHub。请先在 Supabase Storage 创建 bucket，然后在 GitHub 仓库的 **Settings → Secrets and variables → Actions** 中配置：
+Workflow 按 `sub-urls` 的顺序逐个检测订阅，每个订阅内部仍使用配置的 `concurrent` 并发检测节点。结果分别上传到 Supabase Storage 的 `SubsCheck/sub-001/`、`SubsCheck/sub-002/` 等目录，同名对象会被覆盖；每个目录的 `status.txt` 标记本次检测是否完成。各订阅生成的 `mihomo.yaml` 也会按订阅顺序复制到 `SubsCheck/` 目录，连续命名为 `mihomo_1.yaml`、`mihomo_2.yaml` 等；未生成文件的订阅会跳过。调整订阅顺序会改变目录对应关系，删除订阅或生成文件减少时不会自动删除 Storage 中的旧对象。运行结果不会提交或 push 到 GitHub。请先在 Supabase Storage 创建 bucket，然后在 GitHub 仓库的 **Settings → Secrets and variables → Actions** 中配置：
 
 - Repository secret `SUPABASE_URL`：Supabase 项目 URL。
 - Repository secret `SUPABASE_SECRET_KEY`：Supabase 项目的 Secret key（`sb_secret_...`）。旧项目也可使用 `service_role` key。该密钥权限较高，只能保存为 GitHub Secret，不要放入仓库文件或日志。

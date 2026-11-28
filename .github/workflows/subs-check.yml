@@ -94,9 +94,9 @@ jobs:
           foreach ($file in $files) {
             $relativePath = [System.IO.Path]::GetRelativePath($outputDir, $file.FullName).Replace('\', '/')
             $objectPath = ($relativePath -split '/') | ForEach-Object { [Uri]::EscapeDataString($_) }
-            $uploadUrl = "$baseUrl/storage/v1/object/$bucket/$($objectPath -join '/')"
+            $uploadUrl = "$baseUrl/storage/v1/object/$bucket/SubsCheck/$($objectPath -join '/')"
             Invoke-WebRequest -Uri $uploadUrl -Method Post -Headers $headers -ContentType 'application/octet-stream' -InFile $file.FullName | Out-Null
-            Write-Host "Uploaded '$relativePath' to Supabase Storage bucket '$($env:SUPABASE_STORAGE_BUCKET)'."
+            Write-Host "Uploaded 'SubsCheck/$relativePath' to Supabase Storage bucket '$($env:SUPABASE_STORAGE_BUCKET)'."
           }
 
       - name: Clean output directories
