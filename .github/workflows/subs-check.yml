@@ -104,37 +104,21 @@ jobs:
             Remove-Item -Path $configPath -Force -ErrorAction SilentlyContinue
           }
 
-      - name: Publish results to repository
-        shell: pwsh
-        run: |
-          $coreDir = Split-Path -Parent $env:SUBSCHECK_EXE
-          $sourceOutput = $env:SUBSCHECK_OUTPUT_DIR
-          if (-not (Test-Path $sourceOutput)) {
-            Write-Host 'No output directory was produced.'
-            exit 0
-          }
-          if (Test-Path 'output') { Remove-Item 'output' -Recurse -Force }
-          Copy-Item $sourceOutput 'output' -Recurse -Force
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -A -- output
-          if (-not (git diff --cached --quiet)) {
-            git commit -m "chore: update subs-check results"
-            git push
-          } else {
-            Write-Host 'No result changes to publish.'
-          }
-
-      - name: Upload mihomo.yaml to Supabase Storage
+      - name: Upload output files to Supabase Storage
         shell: pwsh
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           SUPABASE_STORAGE_BUCKET: ${{ vars.SUPABASE_STORAGE_BUCKET }}
         run: |
-          $filePath = Join-Path $env:SUBSCHECK_OUTPUT_DIR 'mihomo.yaml'
-          if (-not (Test-Path $filePath -PathType Leaf)) {
-            Write-Host "No mihomo.yaml was generated in '$env:SUBSCHECK_OUTPUT_DIR'; skipping Supabase upload."
+          $outputDir = $env:SUBSCHECK_OUTPUT_DIR
+          if (-not (Test-Path $outputDir -PathType Container)) {
+            Write-Host "No output directory was produced at '$outputDir'; skipping Supabase upload."
+            exit 0
+          }
+          $files = @(Get-ChildItem -Path $outputDir -File -Recurse | Where-Object { $_.Name -ne 'node.exe' })
+          if ($files.Count -eq 0) {
+            Write-Host "No uploadable output files were found in '$outputDir'; skipping Supabase upload."
             exit 0
           }
           foreach ($name in @('SUPABASE_URL', 'SUPABASE_SECRET_KEY', 'SUPABASE_STORAGE_BUCKET')) {
@@ -147,8 +131,6 @@ jobs:
             throw 'SUPABASE_URL must be the HTTPS project URL, for example https://<project-ref>.supabase.co.'
           }
           $bucket = [Uri]::EscapeDataString($env:SUPABASE_STORAGE_BUCKET)
-          $objectPath = [Uri]::EscapeDataString('mihomo.yaml')
-          $uploadUrl = "$baseUrl/storage/v1/object/$bucket/$objectPath"
           $headers = @{
             apikey = $env:SUPABASE_SECRET_KEY
             'x-upsert' = 'true'
@@ -156,5 +138,35 @@ jobs:
           if ($env:SUPABASE_SECRET_KEY.StartsWith('eyJ')) {
             $headers.Authorization = "Bearer $($env:SUPABASE_SECRET_KEY)"
           }
-          Invoke-WebRequest -Uri $uploadUrl -Method Post -Headers $headers -ContentType 'application/yaml' -InFile $filePath | Out-Null
-          Write-Host "Uploaded output/mihomo.yaml to Supabase Storage bucket '$($env:SUPABASE_STORAGE_BUCKET)' as mihomo.yaml."
+          foreach ($file in $files) {
+            $relativePath = [System.IO.Path]::GetRelativePath($outputDir, $file.FullName).Replace('\', '/')
+            $objectPath = ($relativePath -split '/') | ForEach-Object { [Uri]::EscapeDataString($_) }
+            $uploadUrl = "$baseUrl/storage/v1/object/$bucket/$($objectPath -join '/')"
+            Invoke-WebRequest -Uri $uploadUrl -Method Post -Headers $headers -ContentType 'application/octet-stream' -InFile $file.FullName | Out-Null
+            Write-Host "Uploaded '$relativePath' to Supabase Storage bucket '$($env:SUPABASE_STORAGE_BUCKET)'."
+          }
+
+      - name: Remove generated results from repository
+        shell: pwsh
+        run: |
+          if (Test-Path 'output') {
+            Get-ChildItem -Path 'output' -File -Recurse |
+              Where-Object { $_.Name -ne 'node.exe' } |
+              Remove-Item -Force
+            Get-ChildItem -Path 'output' -Directory -Recurse |
+              Sort-Object { $_.FullName.Length } -Descending |
+              Where-Object { -not (Get-ChildItem -Path $_.FullName -Force) } |
+              Remove-Item -Force
+            Write-Host 'Removed generated output files from the repository working tree.'
+          } else {
+            Write-Host 'No repository output directory to remove.'
+          }
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A -- output
+          if (-not (git diff --cached --quiet)) {
+            git commit -m "chore: remove uploaded subs-check results"
+            git push
+          } else {
+            Write-Host 'No repository output files were tracked.'
+          }

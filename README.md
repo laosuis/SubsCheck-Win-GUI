@@ -75,13 +75,13 @@ YamlDotNet.xml               # yaml读写组件
 
 首次设置所需的完整配置步骤见 [配置指引](配置指引.md)。
 
-Workflow 每次生成并 push `output/mihomo.yaml` 后，会将该文件上传到 Supabase Storage，存储路径为 `<bucket>/mihomo.yaml`；后续运行会覆盖同名文件。请先在 Supabase Storage 创建 bucket，然后在 GitHub 仓库的 **Settings → Secrets and variables → Actions** 中配置：
+Workflow 每次运行会把 `output-dir` 中除 `node.exe` 外的所有文件递归上传到 Supabase Storage，保留相对目录结构并覆盖同名对象；上传完成后会删除 GitHub 仓库中的 `output/` 结果文件，`output/node.exe` 会保留。请先在 Supabase Storage 创建 bucket，然后在 GitHub 仓库的 **Settings → Secrets and variables → Actions** 中配置：
 
 - Repository secret `SUPABASE_URL`：Supabase 项目 URL。
 - Repository secret `SUPABASE_SECRET_KEY`：Supabase 项目的 Secret key（`sb_secret_...`）。旧项目也可使用 `service_role` key。该密钥权限较高，只能保存为 GitHub Secret，不要放入仓库文件或日志。
 - Repository variable `SUPABASE_STORAGE_BUCKET`：上一步创建的 Storage bucket 名称。
 
-若本轮未生成 `mihomo.yaml`，上传步骤会跳过；若文件存在但缺少上述配置或上传失败，workflow 会报错。
+若本轮没有可上传文件，上传步骤会跳过；若存在可上传文件但缺少上述配置或上传失败，workflow 会报错，且不会执行结果文件清理。
 
 ## ⭐ Star 星星走起
 [![Stargazers over time](https://starchart.cc/cmliu/SubsCheck-Win-GUI.svg?variant=adaptive)](https://starchart.cc/cmliu/SubsCheck-Win-GUI)
