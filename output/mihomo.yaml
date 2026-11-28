@@ -1,7 +1,7 @@
 proxies:
   - client-fingerprint: chrome
     flow: xtls-rprx-vision
-    name: 🇰🇷KR_1|184KB/s
+    name: 🇰🇷KR_1|149KB/s
     network: tcp
     port: 443
     reality-opts:
@@ -15,7 +15,7 @@ proxies:
     uuid: 7e68e32f-8015-4f37-9082-70e8b0b58043
     servername: ao.popeep.kr
   - fingerprint: 896186feb20cb7403187a45ff3bd5ddc8bfbdd419d779d55d786189d36731a69
-    name: 🇰🇷KR_2|249KB/s
+    name: 🇰🇷KR_2|173KB/s
     password: 7e68e32f-8015-4f37-9082-70e8b0b58043
     port: 443
     server: 3.35.13.167
@@ -24,7 +24,7 @@ proxies:
     type: hysteria2
     udp: true
   - cipher: chacha20-ietf-poly1305
-    name: 🇰🇷KR_3|197KB/s
+    name: 🇰🇷KR_3|146KB/s
     password: 7e68e32f-8015-4f37-9082-70e8b0b58043
     port: 8443
     server: 3.35.13.167
@@ -32,7 +32,7 @@ proxies:
     udp: true
   - client-fingerprint: chrome
     flow: xtls-rprx-vision
-    name: 🇸🇬SG_1|40KB/s
+    name: 🇸🇬SG_1|39KB/s
     network: tcp
     port: 443
     reality-opts:
@@ -46,7 +46,7 @@ proxies:
     uuid: 7e68e32f-8015-4f37-9082-70e8b0b58043
     servername: greenfieldsdairy.com
   - fingerprint: c1fd40941f919b5c7896244097f22d9d958e625cd958b75f34ccfa42181f50b2
-    name: 🇸🇬SG_2|47KB/s
+    name: 🇸🇬SG_2|52KB/s
     password: 7e68e32f-8015-4f37-9082-70e8b0b58043
     port: 443
     server: 13.212.90.94
@@ -55,7 +55,7 @@ proxies:
     type: hysteria2
     udp: true
   - cipher: chacha20-ietf-poly1305
-    name: 🇸🇬SG_3|37KB/s
+    name: 🇸🇬SG_3|45KB/s
     password: 7e68e32f-8015-4f37-9082-70e8b0b58043
     port: 8443
     server: 13.212.90.94
