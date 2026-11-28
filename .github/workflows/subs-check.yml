@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: subs-check
@@ -146,28 +146,24 @@ jobs:
             Write-Host "Uploaded '$relativePath' to Supabase Storage bucket '$($env:SUPABASE_STORAGE_BUCKET)'."
           }
 
-      - name: Remove generated results from repository
+      - name: Clean output directories
         if: always()
         shell: pwsh
         run: |
-          if (Test-Path 'output') {
-            Get-ChildItem -Path 'output' -File -Recurse |
+          $outputDirs = @($env:SUBSCHECK_OUTPUT_DIR, (Join-Path $env:GITHUB_WORKSPACE 'output')) |
+            Where-Object { -not [string]::IsNullOrWhiteSpace($_) } |
+            Select-Object -Unique
+          foreach ($outputDir in $outputDirs) {
+            if (-not (Test-Path $outputDir -PathType Container)) { continue }
+            Get-ChildItem -Path $outputDir -File -Recurse |
               Where-Object { $_.Name -ne 'node.exe' } |
               Remove-Item -Force
-            Get-ChildItem -Path 'output' -Directory -Recurse |
+            Get-ChildItem -Path $outputDir -Directory -Recurse |
               Sort-Object { $_.FullName.Length } -Descending |
               Where-Object { -not (Get-ChildItem -Path $_.FullName -Force) } |
               Remove-Item -Force
-            Write-Host 'Removed generated output files from the repository working tree.'
-          } else {
-            Write-Host 'No repository output directory to remove.'
-          }
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -A -- output
-          if (-not (git diff --cached --quiet)) {
-            git commit -m "chore: remove uploaded subs-check results"
-            git push
-          } else {
-            Write-Host 'No repository output files were tracked.'
+            if (-not (Get-ChildItem -Path $outputDir -Force)) {
+              Remove-Item -Path $outputDir -Force
+            }
+            Write-Host "Cleaned generated files from '$outputDir'; node.exe was preserved."
           }
