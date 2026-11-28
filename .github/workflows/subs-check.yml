@@ -124,3 +124,37 @@ jobs:
           } else {
             Write-Host 'No result changes to publish.'
           }
+
+      - name: Upload mihomo.yaml to Supabase Storage
+        shell: pwsh
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SUPABASE_STORAGE_BUCKET: ${{ vars.SUPABASE_STORAGE_BUCKET }}
+        run: |
+          $filePath = Join-Path $env:SUBSCHECK_OUTPUT_DIR 'mihomo.yaml'
+          if (-not (Test-Path $filePath -PathType Leaf)) {
+            Write-Host "No mihomo.yaml was generated in '$env:SUBSCHECK_OUTPUT_DIR'; skipping Supabase upload."
+            exit 0
+          }
+          foreach ($name in @('SUPABASE_URL', 'SUPABASE_SECRET_KEY', 'SUPABASE_STORAGE_BUCKET')) {
+            if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($name))) {
+              throw "Configure the GitHub Actions $name secret/variable before uploading to Supabase."
+            }
+          }
+          $baseUrl = $env:SUPABASE_URL.TrimEnd('/')
+          if ($baseUrl -notmatch '^https://[^/]+$') {
+            throw 'SUPABASE_URL must be the HTTPS project URL, for example https://<project-ref>.supabase.co.'
+          }
+          $bucket = [Uri]::EscapeDataString($env:SUPABASE_STORAGE_BUCKET)
+          $objectPath = [Uri]::EscapeDataString('mihomo.yaml')
+          $uploadUrl = "$baseUrl/storage/v1/object/$bucket/$objectPath"
+          $headers = @{
+            apikey = $env:SUPABASE_SECRET_KEY
+            'x-upsert' = 'true'
+          }
+          if ($env:SUPABASE_SECRET_KEY.StartsWith('eyJ')) {
+            $headers.Authorization = "Bearer $($env:SUPABASE_SECRET_KEY)"
+          }
+          Invoke-WebRequest -Uri $uploadUrl -Method Post -Headers $headers -ContentType 'application/yaml' -InFile $filePath | Out-Null
+          Write-Host "Uploaded output/mihomo.yaml to Supabase Storage bucket '$($env:SUPABASE_STORAGE_BUCKET)' as mihomo.yaml."
