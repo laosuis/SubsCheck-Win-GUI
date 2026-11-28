@@ -55,18 +55,7 @@ jobs:
       - name: Copy Mihomo files to output root
         if: always() && env.SUBSCHECK_OUTPUT_DIR != ''
         shell: pwsh
-        run: |
-          $index = 1
-          Get-ChildItem -Path $env:SUBSCHECK_OUTPUT_DIR -Directory |
-            Where-Object { $_.Name -match '^sub-\d+$' } |
-            Sort-Object { [int]($_.Name -replace '^sub-', '') } |
-            ForEach-Object {
-              $source = Join-Path $_.FullName 'mihomo.yaml'
-              if (Test-Path $source -PathType Leaf) {
-                Copy-Item -LiteralPath $source -Destination (Join-Path $env:SUBSCHECK_OUTPUT_DIR "mihomo_$index.yaml")
-                $index++
-              }
-            }
+        run: python scripts/copy_mihomo.py
 
       - name: Upload output files to Supabase Storage
         shell: pwsh
