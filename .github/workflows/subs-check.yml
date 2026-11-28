@@ -92,6 +92,8 @@ jobs:
           if ($env:SUPABASE_SECRET_KEY.StartsWith('eyJ')) {
             $headers.Authorization = "Bearer $($env:SUPABASE_SECRET_KEY)"
           }
+          python scripts/clear_storage.py
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to clear existing subscription objects; upload aborted.' }
           foreach ($file in $files) {
             $relativePath = [System.IO.Path]::GetRelativePath($outputDir, $file.FullName).Replace('\', '/')
             $objectPath = ($relativePath -split '/') | ForEach-Object { [Uri]::EscapeDataString($_) }
