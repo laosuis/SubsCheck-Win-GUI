@@ -75,7 +75,7 @@ YamlDotNet.xml               # yaml读写组件
 
 首次设置所需的完整配置步骤见 [配置指引](配置指引.md)。
 
-Workflow 每次运行会把 `output-dir` 中除 `node.exe` 外的所有文件递归上传到 Supabase Storage，保留相对目录结构并覆盖同名对象；随后清理 runner 上的结果文件并保留 `node.exe`，不会把结果提交或 push 到 GitHub。请先在 Supabase Storage 创建 bucket，然后在 GitHub 仓库的 **Settings → Secrets and variables → Actions** 中配置：
+Workflow 按 `sub-urls` 的顺序逐个检测订阅，每个订阅内部仍使用配置的 `concurrent` 并发检测节点。结果分别上传到 Supabase Storage 的 `sub-001/`、`sub-002/` 等目录，同名对象会被覆盖；每个目录的 `status.txt` 标记本次检测是否完成。调整订阅顺序会改变目录对应关系，删除订阅不会自动删除 Storage 中的旧目录。运行结果不会提交或 push 到 GitHub。请先在 Supabase Storage 创建 bucket，然后在 GitHub 仓库的 **Settings → Secrets and variables → Actions** 中配置：
 
 - Repository secret `SUPABASE_URL`：Supabase 项目 URL。
 - Repository secret `SUPABASE_SECRET_KEY`：Supabase 项目的 Secret key（`sb_secret_...`）。旧项目也可使用 `service_role` key。该密钥权限较高，只能保存为 GitHub Secret，不要放入仓库文件或日志。

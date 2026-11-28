@@ -41,68 +41,16 @@ jobs:
           if (-not $exe) { throw 'subs-check.exe was not found in the downloaded release.' }
           "SUBSCHECK_EXE=$($exe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
-      - name: Run one check
+      - name: Install YAML parser
+        run: python -m pip install PyYAML
+
+      - name: Run checks for each subscription
+        id: checks
+        continue-on-error: true
         shell: pwsh
         env:
           SUBSCHECK_CONFIG: ${{ secrets.SUBSCHECK_CONFIG }}
-        run: |
-          $configDir = Join-Path $env:RUNNER_TEMP 'subs-check-config'
-          New-Item -ItemType Directory -Path $configDir -Force | Out-Null
-          $configPath = Join-Path $configDir 'config.yaml'
-          $config = $env:SUBSCHECK_CONFIG
-          $config = [regex]::Replace($config, '(?m)^\s*cron-expression\s*:.*\r?\n?', '')
-          foreach ($setting in @{
-            'concurrent' = '32'
-            'check-interval' = '120'
-            'timeout' = '4000'
-            'download-timeout' = '10'
-          }.GetEnumerator()) {
-            $pattern = "(?m)^\s*$([regex]::Escape($setting.Key))\s*:"
-            if ($config -notmatch $pattern) { $config += "`n$($setting.Key): $($setting.Value)`n" }
-          }
-          [System.IO.File]::WriteAllText($configPath, $config, [System.Text.UTF8Encoding]::new($false))
-          $coreDir = Split-Path -Parent $env:SUBSCHECK_EXE
-          $outputMatch = [regex]::Match($config, '(?m)^\s*output-dir\s*:\s*(?<value>[^#\r\n]*)')
-          $configuredOutput = if ($outputMatch.Success) { $outputMatch.Groups['value'].Value.Trim().Trim('"').Trim("'") } else { '' }
-          if ([string]::IsNullOrWhiteSpace($configuredOutput)) {
-            $outputDir = Join-Path $coreDir 'output'
-          } elseif ([System.IO.Path]::IsPathRooted($configuredOutput)) {
-            $outputDir = $configuredOutput
-          } else {
-            $outputDir = Join-Path $coreDir $configuredOutput
-          }
-          "SUBSCHECK_OUTPUT_DIR=$outputDir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          New-Item -ItemType Directory -Path $outputDir -Force | Out-Null
-          $stdoutPath = Join-Path $configDir 'subs-check.stdout.log'
-          $stderrPath = Join-Path $configDir 'subs-check.stderr.log'
-          $process = Start-Process -FilePath $env:SUBSCHECK_EXE -ArgumentList @('-f', $configPath) -WorkingDirectory $configDir -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath -PassThru
-          try {
-            $resultPaths = @(Join-Path $outputDir 'all.yaml')
-            $deadline = (Get-Date).AddMinutes(170)
-            while ((Get-Date) -lt $deadline) {
-              if ($process.HasExited) {
-                if ($process.ExitCode -ne 0) { throw "subs-check exited with code $($process.ExitCode)." }
-                break
-              }
-              if ((Test-Path $stdoutPath) -and (Select-String -Path $stdoutPath -Pattern '检测完成' -Quiet)) { break }
-              Start-Sleep -Seconds 10
-            }
-            if (-not ($resultPaths | Where-Object { Test-Path $_ })) {
-              if (-not (Test-Path $outputDir)) { New-Item -ItemType Directory -Path $outputDir -Force | Out-Null }
-              if (Test-Path $stdoutPath) { Copy-Item $stdoutPath (Join-Path $outputDir 'subs-check.log') -Force }
-              Write-Host '检测完成，但本轮没有可保存的节点；已保存运行日志。'
-            }
-          }
-          finally {
-            if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force }
-            if (-not (Test-Path $outputDir)) { New-Item -ItemType Directory -Path $outputDir -Force | Out-Null }
-            if (Test-Path $stdoutPath) { Copy-Item $stdoutPath (Join-Path $outputDir 'subs-check.log') -Force }
-            Write-Host 'subs-check stdout:'
-            if (Test-Path $stdoutPath) { Get-Content $stdoutPath }
-            Write-Host 'subs-check stderr:'
-            if (Test-Path $stderrPath) { Get-Content $stderrPath }
-            Remove-Item -Path $configPath -Force -ErrorAction SilentlyContinue
-          }
+        run: python scripts/check_subscriptions.py
 
       - name: Upload output files to Supabase Storage
         shell: pwsh
@@ -167,3 +115,8 @@ jobs:
             }
             Write-Host "Cleaned generated files from '$outputDir'; node.exe was preserved."
           }
+
+      - name: Report check failures
+        if: always() && steps.checks.outcome == 'failure'
+        shell: pwsh
+        run: throw 'One or more subscription checks failed; available results were uploaded.'
